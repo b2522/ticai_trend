@@ -3,8 +3,20 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>题材数量趋势</title>
-    <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+    <title>题材发展趋势跟踪</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="shortcut icon" href="/favicon.ico">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+    <!-- Google tag (gtag.js) -->
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-ZCY2Y9HT1R"></script>
+    <script>
+      window.dataLayer = window.dataLayer || [];
+      function gtag(){dataLayer.push(arguments);}
+      gtag('js', new Date());
+
+      gtag('config', 'G-ZCY2Y9HT1R');
+    </script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/echarts/5.4.3/echarts.min.js"></script>
     <style>
         * {
             margin: 0;
@@ -12,30 +24,44 @@
             box-sizing: border-box;
         }
         
-        body {
+        html, body {
             font-family: Arial, sans-serif;
-            background-color: #f5f5f5;
+            background-color: #121212;
+            color: #ffffff;
+            height: 100%;
+            margin: 0;
+            padding: 0;
+        }
+        
+        body {
+            min-height: 100vh;
+            overflow-y: auto;
+            overflow-x: hidden;
         }
         
         .container {
-            max-width: 1200px;
-            margin: 20px auto;
-            padding: 20px;
-            background-color: #fff;
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 10px 20px 20px 20px;
+            background-color: #1e1e1e;
             border-radius: 8px;
-            box-shadow: 0 0 10px rgba(0, 0, 0, 0.1);
+            box-shadow: 0 0 10px rgba(0, 0, 0, 0.3);
+            position: relative;
+            z-index: 1000;
         }
         
         h1 {
             text-align: center;
-            margin-bottom: 30px;
-            color: #333;
+            margin: 10px 0 15px 0;
+            color: #ffffff;
         }
         
         .chart-container {
             width: 100%;
             height: 600px;
             margin-bottom: 20px;
+            position: relative;
+            overflow: hidden;
         }
         
         .controls {
@@ -48,9 +74,11 @@
         .date-picker {
             padding: 8px 12px;
             font-size: 14px;
-            border: 1px solid #ddd;
+            border: 1px solid #444;
             border-radius: 4px;
             margin-right: 10px;
+            background-color: #333;
+            color: #fff;
         }
         
         .refresh-btn {
@@ -71,7 +99,7 @@
             text-align: center;
             margin-top: 10px;
             font-size: 14px;
-            color: #666;
+            color: #aaa;
         }
         
         .public-account {
@@ -79,29 +107,105 @@
             margin-left: 40px;
             font-size: 16px;
             font-weight: bold;
-            color: #4A90E2;
-            text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.1);
-            background: linear-gradient(45deg, #4A90E2, #50E3C2);
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
-            background-clip: text;
+            color: #FF8C00;
+            text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.5);
         }
     </style>
 </head>
 <body>
     <div class="container">
-        <h1>题材数量趋势监控</h1>
+        <h1>题材发展趋势跟踪</h1>
         <div class="controls">
             <input type="date" class="date-picker" id="datePicker">
             <button class="refresh-btn" onclick="fetchData()">刷新数据</button>
             <div class="public-account">公众号：别浪 好好学习</div>
         </div>
-        <div class="chart-container" id="chart"></div>
+        <div class="chart-container" id="chart" style="width: 100%; max-width: 1400px; margin: 0 auto;"></div>
         <div class="status-bar" id="statusBar">加载中...</div>
+        <div class="links" style="margin-top: 20px; text-align: center;">
+            <a href="https://hot.haosiwei.eu.org/zqtc_tdx" target="_blank" style="color: #FF8C00; margin-right: 30px; text-decoration: none;">热门题材全解读</a>
+            <a href="https://hot.haosiwei.eu.org/" target="_blank" style="color: #FF8C00; text-decoration: none;">热门股票全复盘</a>
+        </div>
     </div>
 
     <script>
-        const chart = echarts.init(document.getElementById('chart'));
+        const chart = echarts.init(document.getElementById('chart'), 'dark');
+        let labelLayoutState = null;
+
+        // 窗口缩放后重绘平滑虚线曲线（引线随绘图区重新计算）
+        function applyLabelLayout() {
+            if (!labelLayoutState) return;
+            try {
+                const { labelSeries, xAxisData } = labelLayoutState;
+                const lastIndex = xAxisData.length - 1;
+                const N = labelSeries.length;
+                if (N === 0) return;
+
+                // 绘图区像素范围（优先用 grid 内部坐标，失败退回 y 轴极值换算）
+                let top, bottom;
+                try {
+                    const rect = chart.getModel().getComponent('grid').coordinateSystem.getRect();
+                    top = rect.y;
+                    bottom = rect.y + rect.height;
+                } catch (e) {
+                    const ext = chart.getModel().getComponent('yAxis').axis.scale.getExtent();
+                    top = chart.convertToPixel({ yAxisIndex: 0 }, ext[1]);
+                    bottom = chart.convertToPixel({ yAxisIndex: 0 }, ext[0]);
+                }
+                if (!isFinite(top) || !isFinite(bottom) || bottom <= top) return;
+
+                const LABEL_GAP = 36; // 文字距曲线末端水平距离（与散点 label distance 一致）
+
+                const items = labelSeries.map((s, i) => ({ i, value: s.__lastValue }));
+                items.sort((a, b) => b.value - a.value); // 题材数量降序：多者在最上
+
+                const lastCat = xAxisData[lastIndex];
+                const targetValues = new Array(N);
+                items.forEach((it, k) => {
+                    const py = top + (k + 0.5) / N * (bottom - top);
+                    targetValues[it.i] = chart.convertFromPixel({ yAxisIndex: 0 }, py);
+                });
+
+                // 散点文字先归位
+                chart.setOption({ series: labelSeries.map((s, i) => ({ id: 'endlabel-' + i, data: [[lastIndex, targetValues[i]]] })) });
+
+                // 用 graphic 画平滑虚线曲线：从真实末端斜拉到文字左侧
+                const connectors = [];
+                labelSeries.forEach((s, i) => {
+                    const start = chart.convertToPixel({ xAxisIndex: 0, yAxisIndex: 0 }, [lastCat, s.__lastValue]);
+                    const end = chart.convertToPixel({ xAxisIndex: 0, yAxisIndex: 0 }, [lastCat, targetValues[i]]);
+                    if (!start || !end || start.length < 2 || end.length < 2) return;
+                    if (!isFinite(start[0]) || !isFinite(start[1]) || !isFinite(end[0]) || !isFinite(end[1])) return;
+                    const ex = end[0] + LABEL_GAP;
+                    const dx = ex - start[0];
+                    const c1x = start[0] + dx * 0.5;
+                    const c2x = ex - dx * 0.5;
+                    connectors.push({
+                        type: 'bezierCurve',
+                        shape: {
+                            x1: start[0], y1: start[1],
+                            x2: ex, y2: end[1],
+                            cpx1: c1x, cpy1: start[1],
+                            cpx2: c2x, cpy2: end[1]
+                        },
+                        style: { stroke: s.itemStyle.color, lineWidth: 1, lineDash: [4, 4], fill: 'none', opacity: 0.8 },
+                        silent: true,
+                        z: 2
+                    });
+                });
+                chart.setOption({ graphic: connectors });
+
+                labelLayoutState.targetValues = targetValues;
+                console.log('Label connectors drawn:', connectors.length);
+            } catch (e) {
+                console.error('Error re-applying label layout:', e);
+            }
+        }
+
+        window.addEventListener('resize', () => {
+            chart.resize();
+            applyLabelLayout();
+        });
         const datePicker = document.getElementById('datePicker');
         const statusBar = document.getElementById('statusBar');
         
@@ -112,64 +216,38 @@
         // 时间转换函数（使用本地时间）
         function formatTime(timestamp) {
             const date = new Date(timestamp * 1000);
-            // 使用本地时间，确保时间标签正确显示
             const hours = date.getHours().toString().padStart(2, '0');
             const minutes = date.getMinutes().toString().padStart(2, '0');
             return `${hours}:${minutes}`;
-        }
-        
-        // 过滤开盘时间
-        function isTradingTime(timestamp) {
-            const date = new Date(timestamp * 1000);
-            // 使用本地时间，与formatTime函数保持一致
-            const hours = date.getHours();
-            const minutes = date.getMinutes();
-            
-            const isMorningSession = (hours === 9 && minutes >= 25) || (hours === 10) || (hours === 11 && minutes < 30);
-            const isAfternoonSession = (hours === 13) || (hours === 14) || (hours === 15 && minutes === 0);
-            
-            return isMorningSession || isAfternoonSession;
         }
         
         // 获取数据并绘制图表
         async function fetchData() {
             const date = datePicker.value;
             statusBar.textContent = '加载数据中...';
-            
-            try {
+                        try {
+                console.log('Starting to fetch data for date:', date);
+                
+                // 检查chart对象是否存在
+                if (!chart) {
+                    console.error('Chart object is not initialized');
+                    statusBar.textContent = '图表初始化失败';
+                    return;
+                }
+                
                 const response = await fetch(`/api/topic-counts?date=${date}`);
+                console.log('Response status:', response.status);
+                
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+                
                 const data = await response.json();
+                console.log('Data received:', typeof data, 'with', Object.keys(data).length, 'keys');
                 
                 if (Object.keys(data).length === 0) {
+                    console.log('No data received for date:', date);
                     statusBar.textContent = '当日无数据';
-                    // 生成开盘时间段的每一分钟时间点
-                    const generateTradingTimePoints = () => {
-                        const timePoints = [];
-                        // 上午盘：9:25-11:30
-                        for (let hour = 9; hour <= 11; hour++) {
-                            for (let minute = 0; minute < 60; minute++) {
-                                if ((hour === 9 && minute >= 25) || (hour === 10) || (hour === 11 && minute < 30)) {
-                                    const formattedHour = hour.toString().padStart(2, '0');
-                                    const formattedMinute = minute.toString().padStart(2, '0');
-                                    timePoints.push(`${formattedHour}:${formattedMinute}`);
-                                }
-                            }
-                        }
-                        // 下午盘：13:00-15:00
-                        for (let hour = 13; hour <= 15; hour++) {
-                            for (let minute = 0; minute < 60; minute++) {
-                                if ((hour === 13) || (hour === 14) || (hour === 15 && minute === 0)) {
-                                    const formattedHour = hour.toString().padStart(2, '0');
-                                    const formattedMinute = minute.toString().padStart(2, '0');
-                                    timePoints.push(`${formattedHour}:${formattedMinute}`);
-                                }
-                            }
-                        }
-                        return timePoints;
-                    };
-                    
-                    const timePoints = generateTradingTimePoints();
-                    
                     chart.setOption({
                         tooltip: {
                             trigger: 'axis'
@@ -183,21 +261,12 @@
                         xAxis: {
                             type: 'category',
                             boundaryGap: false,
-                            data: timePoints,
+                            data: [],
                             axisLine: {
                                 show: true
                             },
                             axisTick: {
                                 show: true
-                            },
-                            axisLabel: {
-                                rotate: 45,
-                                show: true,
-                                formatter: function(value) {
-                                    // 只显示指定的时间点标注
-                                    const keyTimes = ['09:25', '09:30', '10:30', '13:00', '14:00', '15:00'];
-                                    return keyTimes.includes(value) ? value : '';
-                                }
                             }
                         },
                         yAxis: {
@@ -210,166 +279,237 @@
                     return;
                 }
                 
-                // 生成开盘时间段的每一分钟时间点
-                const generateTradingTimePoints = () => {
-                    const timePoints = [];
-                    // 上午盘：9:25-11:30
-                    for (let hour = 9; hour <= 11; hour++) {
-                        for (let minute = 0; minute < 60; minute++) {
-                            if ((hour === 9 && minute >= 25) || (hour === 10) || (hour === 11 && minute < 30)) {
-                                const formattedHour = hour.toString().padStart(2, '0');
-                                const formattedMinute = minute.toString().padStart(2, '0');
-                                timePoints.push(`${formattedHour}:${formattedMinute}`);
-                            }
-                        }
-                    }
-                    // 下午盘：13:00-15:00
-                    for (let hour = 13; hour <= 15; hour++) {
-                        for (let minute = 0; minute < 60; minute++) {
-                            if ((hour === 13) || (hour === 14) || (hour === 15 && minute === 0)) {
-                                const formattedHour = hour.toString().padStart(2, '0');
-                                const formattedMinute = minute.toString().padStart(2, '0');
-                                timePoints.push(`${formattedHour}:${formattedMinute}`);
-                            }
-                        }
-                    }
-                    return timePoints;
-                };
-                
-                const tradingTimePoints = generateTradingTimePoints();
-                // 暂时移除时间戳过滤，以便显示所有数据
+                // 获取所有时间戳并排序
                 const allTimestamps = Object.keys(data).map(Number).sort((a, b) => a - b);
+                console.log('All timestamps:', allTimestamps.length, 'timestamps');
+                
                 const topics = new Set();
                 
-                // 添加日志输出
-                console.log('Trading time points:', tradingTimePoints.length);
-                console.log('All timestamps:', allTimestamps);
-                console.log('Data:', data);                
                 // 收集所有题材
                 allTimestamps.forEach(timestamp => {
-                    Object.keys(data[timestamp]).forEach(topic => {
-                        topics.add(topic);
-                    });
+                    if (data[timestamp]) {
+                        Object.keys(data[timestamp]).forEach(topic => {
+                            topics.add(topic);
+                        });
+                    }
                 });
+                console.log('Topics:', Array.from(topics));
+                console.log('Number of topics:', topics.size);
                 
-                // 过滤09:25之前和11:30~12:59期间的时间点
-                const filteredTimestamps = allTimestamps.filter(timestamp => {
-                    const formattedTime = formatTime(timestamp);
-                    const [hours, minutes] = formattedTime.split(':').map(Number);
-                    // 保留09:25~11:30和13:00~15:00期间的时间点
-                    const isMorningSession = (hours === 9 && minutes >= 25) || (hours === 10) || (hours === 11 && minutes < 30);
-                    const isAfternoonSession = (hours === 13) || (hours === 14) || (hours === 15 && minutes === 0);
-                    return isMorningSession || isAfternoonSession;
+                // 过滤时间戳（只保留交易时间）
+                let filteredTimestamps = allTimestamps.filter(timestamp => {
+                    try {
+                        const formattedTime = formatTime(timestamp);
+                        const [hours, minutes] = formattedTime.split(':').map(Number);
+                        const isMorningSession = (hours === 9 && minutes >= 25) || (hours === 10) || (hours === 11 && minutes < 30);
+                        const isAfternoonSession = (hours === 13) || (hours === 14) || (hours === 15 && minutes === 0);
+                        return isMorningSession || isAfternoonSession;
+                    } catch (error) {
+                        console.error('Error filtering timestamp:', timestamp, error);
+                        return true;
+                    }
                 });
+                console.log('Filtered timestamps:', filteredTimestamps.length, 'timestamps');
                 
-                // 生成唯一颜色的函数
-                function generateUniqueColor(index, total) {
-                    const hue = (index * 137.508) % 360; // 使用黄金比例生成均匀分布的色相
-                    return `hsl(${hue}, 70%, 50%)`;
+                // 如果过滤后没有时间点，使用所有时间点
+                if (filteredTimestamps.length === 0) {
+                    filteredTimestamps = allTimestamps;
+                    console.log('Using all timestamps as fallback');
                 }
                 
-                // 准备系列数据（只使用过滤后的时间点）
-                const topicsArray = Array.from(topics);
-                const series = topicsArray.map((topic, index) => {
-                    const dataPoints = filteredTimestamps.map(timestamp => {
-                        return data[timestamp][topic] || 0;
-                    });
-                    
-                    return {
-                        name: topic,
-                        type: 'line',
-                        data: dataPoints,
-                        symbol: 'circle',
-                        symbolSize: 6,
-                        lineStyle: {
-                            color: generateUniqueColor(index, topicsArray.length)
-                        },
-                        itemStyle: {
-                            color: generateUniqueColor(index, topicsArray.length)
-                        },
-                        label: {
-                            show: true,
-                            position: 'end',
-                            distance: 5,
-                            fontSize: 12,
-                            fontWeight: 'bold',
-                            color: generateUniqueColor(index, topicsArray.length),
-                            formatter: function(params) {
-                                // 只在曲线末端显示标签
-                                if (params.dataIndex === dataPoints.length - 1) {
-                                    return topic;
-                                }
-                                return '';
-                            }
-                        },
-                        // 确保标签不重叠
-                        emphasis: {
-                            focus: 'series'
-                        }
-                    };
-                });
+                // UI/UX Pro Max 高级配色方案
+                const uiUxProMaxColors = [
+                    '#6366F1', // 靛蓝（现代科技感）
+                    '#8B5CF6', // 深紫（优雅神秘）
+                    '#EC4899', // 玫瑰红（活力时尚）
+                    '#F43F5E', // 珊瑚红（热情醒目）
+                    '#F59E0B', // 琥珀橙（温暖活力）
+                    '#10B981', // 翡翠绿（健康自然）
+                    '#06B6D4', // 青蓝（专业科技）
+                    '#3B82F6', // 天空蓝（信任清晰）
+                    '#84CC16', // 黄绿（自然活力）
+                    '#F97316', // 橙红（热情活力）
+                    '#8B5A2B', // 棕色（稳重可靠）
+                    '#14B8A6', // 青绿（清新自然）
+                    '#0EA5E9', // 海蓝（专业可靠）
+                    '#A855F7', // 粉紫（优雅神秘）
+                    '#BE185D', // 深粉（优雅神秘）
+                    '#F472B6', // 浅粉（柔和时尚）
+                    '#34D399', // 浅绿（健康自然）
+                    '#60A5FA', // 浅蓝（清新明亮）
+                    '#FBBF24', // 浅黄（温暖活力）
+                    '#FB7185'  // 浅红（热情醒目）
+                ];
                 
-                // 准备x轴数据（只使用过滤后的时间点）
-                const xAxisData = filteredTimestamps.map(formatTime);
+                // 生成系列数据
+                const topicsArray = Array.from(topics);
+                console.log('Topics array:', topicsArray);
+                
+                const series = topicsArray.map((topic, index) => {
+                    try {
+                        const dataPoints = filteredTimestamps.map(timestamp => {
+                            return data[timestamp] && data[timestamp][topic] ? data[timestamp][topic] : 0;
+                        });
+                        
+                        return {
+                            name: topic,
+                            type: 'line',
+                            data: dataPoints,
+                            smooth: true,
+                            symbol: 'circle',
+                            symbolSize: 6,
+                            lineStyle: {
+                                color: uiUxProMaxColors[index % uiUxProMaxColors.length],
+                                width: 2
+                            },
+                            itemStyle: {
+                                color: uiUxProMaxColors[index % uiUxProMaxColors.length]
+                            },
+                            label: {
+                                show: false
+                            },
+                            emphasis: {
+                                focus: 'series',
+                                label: {
+                                    show: true,
+                                    position: 'top',
+                                    distance: 10 + (index % 5) * 15,
+                                    fontSize: 11,
+                                    fontWeight: 'bold',
+                                    color: uiUxProMaxColors[index % uiUxProMaxColors.length],
+                                    formatter: function(params) {
+                                        return params.seriesName;
+                                    }
+                                }
+                            }
+                        };
+                    } catch (error) {
+                        console.error('Error creating series for topic:', topic, error);
+                        return null;
+                    }
+                }).filter(Boolean); // 过滤掉null值
+                console.log('Series created:', series.length, 'series');
+                
+                // 准备x轴数据
+                const xAxisData = filteredTimestamps.map(timestamp => {
+                    try {
+                        return formatTime(timestamp);
+                    } catch (error) {
+                        console.error('Error formatting timestamp:', timestamp, error);
+                        return '';
+                    }
+                });
+                console.log('X-axis data:', xAxisData.length, 'points');
+                
+                // 为每个曲线添加标签系列
+                const labelSeries = topicsArray.map((topic, index) => {
+                    try {
+                        const lastTimestamp = filteredTimestamps[filteredTimestamps.length - 1];
+                        const lastValue = data[lastTimestamp] && data[lastTimestamp][topic] ? data[lastTimestamp][topic] : 0;
+
+                        return {
+                            name: topic,
+                            id: 'endlabel-' + index,
+                            type: 'scatter',
+                            data: [[xAxisData.length - 1, lastValue]],
+                            symbolSize: 0,
+                            __lastValue: lastValue,
+                            label: {
+                                show: true,
+                                position: 'right',
+                                distance: 36,
+                                fontSize: 11,
+                                fontWeight: 'bold',
+                                color: uiUxProMaxColors[index % uiUxProMaxColors.length],
+                                formatter: topic
+                            },
+                            itemStyle: {
+                                color: uiUxProMaxColors[index % uiUxProMaxColors.length]
+                            }
+                        };
+                    } catch (error) {
+                        console.error('Error creating label series:', topic, error);
+                        return null;
+                    }
+                }).filter(Boolean);
+                
+                // 合并所有系列
+                const allSeries = [...series, ...labelSeries];
                 
                 // 设置图表选项
                 const option = {
                     tooltip: {
                         trigger: 'axis',
                         formatter: function(params) {
-                            let result = `${params[0].axisValue}<br/>`;
-                            // 按照数量降序排列
-                            const sortedParams = params.sort((a, b) => b.value - a.value);
-                            sortedParams.forEach(item => {
-                                if (item.value > 0) {
-                                    result += `${item.seriesName}: ${item.value}<br/>`;
-                                }
-                            });
-                            return result;
-                        }
+                            try {
+                                let result = `${params[0].axisValue}<br/>`;
+                                // 按照题材数量降序排列
+                                const sortedParams = params.sort((a, b) => b.value - a.value);
+                                sortedParams.forEach(item => {
+                                    if (item.value > 0) {
+                                        result += `${item.marker} ${item.seriesName}: ${item.value}<br/>`;
+                                    }
+                                });
+                                return result;
+                            } catch (error) {
+                                console.error('Error in tooltip formatter:', error);
+                                return '';
+                            }
+                        },
+                        position: function(point, params, dom, rect, size) {
+                            return [point[0] + 20, point[1] + 20];
+                        },
+                        confine: true,
+                        transitionDuration: 0,
+                        alwaysShowContent: false
                     },
                     legend: {
                         data: Array.from(topics),
                         top: 0,
-                        bottom: 'auto'
+                        show: false
                     },
                     grid: {
                         left: '3%',
-                        right: '4%',
-                        bottom: '3%',
-                        top: '15%',
+                        right: '13%',
+                        bottom: '6%',
+                        top: '8%',
                         containLabel: true
                     },
                     xAxis: {
                         type: 'category',
                         boundaryGap: false,
                         data: xAxisData,
-                        axisLine: {
-                            show: true
-                        },
-                        axisTick: {
-                            show: true
-                        },
                         axisLabel: {
-                            rotate: 45,
-                            show: true,
-                            // 显示所有实际获取到的时间点
-                            formatter: function(value) {
-                                return value;
-                            }
+                            rotate: 45
                         }
                     },
                     yAxis: {
                         type: 'value',
                         minInterval: 1
                     },
-                    series: series
+                    series: allSeries,
+                    graphic: []
                 };
+                console.log('Chart option created successfully');
                 
                 chart.setOption(option);
+                console.log('Chart updated successfully');
+
+                // 防止右侧标签重叠：把标签均匀铺在绘图区高度内，
+                // 并用平滑虚线曲线（bezier）从曲线末端斜拉到文字
+                try {
+                    // 缓存状态后复用 applyLabelLayout（缩放重绘也走同一逻辑）
+                    labelLayoutState = { labelSeries, xAxisData };
+                    // 延迟一帧，确保图表完成布局后再换算像素坐标
+                    requestAnimationFrame(() => applyLabelLayout());
+                } catch (layoutError) {
+                    console.error('Error adjusting label layout:', layoutError);
+                }
+
                 statusBar.textContent = '';
             } catch (error) {
-                console.error('Error fetching data:', error);
+                console.error('Error in fetchData:', error);
+                console.error('Error stack:', error.stack);
                 statusBar.textContent = '数据加载失败';
             }
         }
