@@ -51,9 +51,24 @@
         }
         
         h1 {
-            text-align: center;
-            margin: 10px 0 15px 0;
+            text-align: left;
+            margin: 10px 0;
             color: #ffffff;
+        }
+
+        .header-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+
+        .header-right {
+            display: flex;
+            align-items: center;
+            gap: 12px;
         }
         
         .chart-container {
@@ -62,13 +77,6 @@
             margin-bottom: 20px;
             position: relative;
             overflow: hidden;
-        }
-        
-        .controls {
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            margin-bottom: 20px;
         }
         
         .date-picker {
@@ -84,15 +92,15 @@
         .refresh-btn {
             padding: 8px 16px;
             font-size: 14px;
-            background-color: #4CAF50;
+            background-color: #ff2e63;
             color: white;
             border: none;
             border-radius: 4px;
             cursor: pointer;
         }
-        
+
         .refresh-btn:hover {
-            background-color: #45a049;
+            background-color: #e02553;
         }
         
         .status-bar {
@@ -104,27 +112,29 @@
         
         .public-account {
             display: inline-block;
-            margin-left: 40px;
             font-size: 16px;
             font-weight: bold;
-            color: #FF8C00;
+            color: #ffe84a;
             text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.5);
         }
     </style>
 </head>
 <body>
     <div class="container">
-        <h1>题材发展趋势跟踪</h1>
-        <div class="controls">
-            <input type="date" class="date-picker" id="datePicker">
-            <button class="refresh-btn" onclick="fetchData()">刷新数据</button>
-            <div class="public-account">公众号：别浪 好好学习</div>
+        <div class="header-row">
+            <h1>题材发展趋势跟踪</h1>
+            <div class="header-right">
+                <input type="date" class="date-picker" id="datePicker">
+                <button class="refresh-btn" onclick="fetchData()">刷新数据</button>
+                <div class="public-account">公众号：别浪 好好学习</div>
+            </div>
         </div>
         <div class="chart-container" id="chart" style="width: 100%; max-width: 1400px; margin: 0 auto;"></div>
         <div class="status-bar" id="statusBar">加载中...</div>
         <div class="links" style="margin-top: 20px; text-align: center;">
-            <a href="https://hot.haosiwei.eu.org/zqtc_tdx" target="_blank" style="color: #FF8C00; margin-right: 30px; text-decoration: none;">热门题材全解读</a>
-            <a href="https://hot.haosiwei.eu.org/" target="_blank" style="color: #FF8C00; text-decoration: none;">热门股票全复盘</a>
+            <a href="https://hot.haosiwei.eu.org/zqtc_tdx" target="_blank" style="color: #2ef2e0; margin-right: 30px; text-decoration: none;">热门题材全解读</a>
+            <a href="https://hot.haosiwei.eu.org/" target="_blank" style="color: #2ef2e0; margin-right: 30px; text-decoration: none;">热门股票全复盘</a>
+            <a href="/board-cashflow.html" style="color: #2ef2e0; margin-right: 30px; text-decoration: none;">板块资金流向</a>
         </div>
     </div>
 
@@ -317,28 +327,28 @@
                     console.log('Using all timestamps as fallback');
                 }
                 
-                // UI/UX Pro Max 高级配色方案
+                // 多巴胺荧光配色（与 board-cashflow 同一色系）
                 const uiUxProMaxColors = [
-                    '#6366F1', // 靛蓝（现代科技感）
-                    '#8B5CF6', // 深紫（优雅神秘）
-                    '#EC4899', // 玫瑰红（活力时尚）
-                    '#F43F5E', // 珊瑚红（热情醒目）
-                    '#F59E0B', // 琥珀橙（温暖活力）
-                    '#10B981', // 翡翠绿（健康自然）
-                    '#06B6D4', // 青蓝（专业科技）
-                    '#3B82F6', // 天空蓝（信任清晰）
-                    '#84CC16', // 黄绿（自然活力）
-                    '#F97316', // 橙红（热情活力）
-                    '#8B5A2B', // 棕色（稳重可靠）
-                    '#14B8A6', // 青绿（清新自然）
-                    '#0EA5E9', // 海蓝（专业可靠）
-                    '#A855F7', // 粉紫（优雅神秘）
-                    '#BE185D', // 深粉（优雅神秘）
-                    '#F472B6', // 浅粉（柔和时尚）
-                    '#34D399', // 浅绿（健康自然）
-                    '#60A5FA', // 浅蓝（清新明亮）
-                    '#FBBF24', // 浅黄（温暖活力）
-                    '#FB7185'  // 浅红（热情醒目）
+                    '#ffe84a', // 荧光黄
+                    '#ff9e2c', // 亮橙
+                    '#ff5940', // 珊瑚红
+                    '#ff2e63', // 热粉红
+                    '#ff2e9e', // 玫红
+                    '#e02eff', // 洋红紫
+                    '#b04dff', // 亮紫
+                    '#7d5cff', // 蓝紫
+                    '#3d8bff', // 亮蓝
+                    '#2ecbff', // 天青
+                    '#2ef2e0', // 荧光青
+                    '#3dffa0', // 荧光薄荷
+                    '#7dff5c', // 荧光绿
+                    '#c6ff3d', // 青柠
+                    '#ff6bc0', // 亮粉
+                    '#ff9ec2', // 浅粉
+                    '#ffcf3d', // 金黄
+                    '#4dffd2', // 水青
+                    '#ff8a7a', // 浅珊瑚
+                    '#d2ff4d'  // 荧光黄绿
                 ];
                 
                 // 生成系列数据

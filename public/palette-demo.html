@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>配色方案预览 · 板块资金流</title>
+<style>
+:root{--bg:#0b101b;--panel:#141b29;--txt:#e8ecf1;--sub:#8b95a7;--line:#2a3a55;}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{background:var(--bg);color:var(--txt);font-family:"PingFang SC","Microsoft YaHei",-apple-system,sans-serif;padding:28px 34px;}
+h1{font-size:20px;font-weight:700;margin-bottom:4px;}
+.sub{font-size:12px;color:var(--sub);margin-bottom:22px;}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(480px,1fr));gap:18px;}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px 20px;}
+.card .top{display:flex;align-items:baseline;gap:10px;margin-bottom:4px;}
+.card .name{font-size:15px;font-weight:600;}
+.card .tag{font-size:11px;padding:2px 9px;border-radius:8px;background:rgba(120,170,255,.16);color:#cfe3ff;}
+.card .desc{font-size:12px;color:var(--sub);margin-bottom:12px;line-height:1.6;}
+.grad{height:16px;border-radius:8px;margin-bottom:8px;border:1px solid rgba(255,255,255,.08);}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px;}
+.chip{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--sub);background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.07);border-radius:8px;padding:2px 8px 2px 4px;}
+.chip i{width:12px;height:12px;border-radius:4px;display:inline-block;}
+canvas{width:100%;border-radius:10px;background:#0d1420;display:block;}
+.note{margin-top:26px;font-size:12px;color:var(--sub);line-height:1.8;}
+</style>
+</head>
+<body>
+<h1>配色方案预览</h1>
+<div class="sub">渐变条 = 资金流入值从 -100 亿 → +100 亿 的完整色阶；下方曲线为该色阶下的实际渲染效果（从上到下：强流入 / 中流入 / 弱流入 / 弱流出 / 中流出 / 强流出）</div>
+<div class="grid" id="grid"></div>
+<div class="note">说明：所有方案都保持「暖色 = 主力净流入、冷色 = 净流出」的语义约定。看中哪套告诉我名字，我直接替换 board-cashflow.html 里的 STOPS 刻度。</div>
+
+<script>
+var PALETTES=[
+{name:'多巴胺荧光（当前）',tag:'已应用',desc:'高饱和荧光撞色，深色底上辨识度最高，最"上头"。',
+ stops:[[-100,[126,255,109]],[-60,[64,255,181]],[-40,[72,255,229]],[-22,[178,138,255]],[-10,[96,205,255]],[-4,[186,196,214]],[-0.35,[240,243,248]],[0.35,[240,243,248]],[2,[255,232,74]],[6,[255,158,44]],[15,[255,89,64]],[30,[255,46,99]],[100,[255,26,82]]]},
+
+{name:'落日熔金 Sunset',tag:'',desc:'金色→橘→绯红的暖调主趋势，负值用青蓝压住，整体像黄昏海面，高级耐看。',
+ stops:[[-100,[13,148,136]],[-60,[14,165,190]],[-40,[56,152,224]],[-22,[129,140,248]],[-10,[167,139,250]],[-4,[186,196,214]],[-0.35,[240,243,248]],[0.35,[240,243,248]],[2,[253,224,71]],[6,[251,146,60]],[15,[244,81,108]],[30,[225,29,72]],[100,[190,18,60]]]},
+
+{name:'赛博霓虹 Cyberpunk',tag:'',desc:'品红→紫的电子感正极 + 冰青负极，边缘发光气质，科技感最强。',
+ stops:[[-100,[34,255,238]],[-60,[0,196,255]],[-40,[72,120,255]],[-22,[158,80,255]],[-10,[192,132,252]],[-4,[186,196,214]],[-0.35,[240,243,248]],[0.35,[240,243,248]],[2,[254,240,99]],[6,[255,102,196]],[15,[255,45,150]],[30,[208,52,255]],[100,[154,23,255]]]},
+
+{name:'蜜桃气泡 Peach Pop',tag:'',desc:'珊瑚→蜜桃粉的柔和甜感正极 + 天蓝负极，比多巴胺更柔和但依然明亮。',
+ stops:[[-100,[56,189,248]],[-60,[96,205,255]],[-40,[125,211,252]],[-22,[147,197,253]],[-10,[186,230,253]],[-4,[186,196,214]],[-0.35,[240,243,248]],[0.35,[240,243,248]],[2,[254,215,170]],[6,[253,164,119]],[15,[251,113,133]],[30,[244,63,94]],[100,[225,29,72]]]},
+
+{name:'霓虹罗兰 Neon Violet',tag:'',desc:'紫罗兰→洋红的华丽正极 + 薄荷绿负极，撞色张力大，夜店氛围。',
+ stops:[[-100,[94,234,212]],[-60,[45,212,191]],[-40,[34,211,238]],[-22,[103,232,249]],[-10,[165,243,252]],[-4,[186,196,214]],[-0.35,[240,243,248]],[0.35,[240,243,248]],[2,[196,181,253]],[6,[167,139,250]],[15,[217,70,239]],[30,[232,29,183]],[100,[192,38,211]]]},
+
+{name:'琥珀翡翠 Emerald Amber',tag:'',desc:'琥珀金正极 + 翡翠绿负极，经典金融终端味，稳重但饱和度足够亮。',
+ stops:[[-100,[16,185,129]],[-60,[52,211,153]],[-40,[110,231,183]],[-22,[167,243,208]],[-10,[209,250,229]],[-4,[186,196,214]],[-0.35,[240,243,248]],[0.35,[240,243,248]],[2,[253,230,138]],[6,[251,191,36]],[15,[245,158,11]],[30,[234,88,12]],[100,[194,65,12]]]}
+];
+
+function rgb(c){return 'rgb('+Math.round(c[0])+','+Math.round(c[1])+','+Math.round(c[2])+')';}
+function hex(c){return '#'+c.map(function(x){var s=Math.round(x).toString(16);return s.length<2?'0'+s:s;}).join('');}
+function colorFor(stops,v){
+  if(v==null||isNaN(v))v=0;
+  if(v<=stops[0][0])return rgb(stops[0][1]);
+  for(var i=1;i<stops.length;i++){
+    if(v<=stops[i][0]){
+      var a=stops[i-1],b=stops[i],t=(v-a[0])/(b[0]-a[0]);
+      return rgb([a[1][0]+(b[1][0]-a[1][0])*t,a[1][1]+(b[1][1]-a[1][1])*t,a[1][2]+(b[1][2]-a[1][2])*t]);
+    }
+  }
+  return rgb(stops[stops.length-1][1]);
+}
+function gradCSS(stops){
+  return 'linear-gradient(90deg,'+stops.map(function(s){return rgb(s[1])+' '+(((s[0]+100)/200)*100).toFixed(1)+'%';}).join(',')+')';
+}
+
+var SAMPLES=[
+  {v:55,label:'+55 强流入'},{v:14,label:'+14 中流入'},{v:3,label:'+3 弱流入'},
+  {v:-3,label:'-3 弱流出'},{v:-18,label:'-18 中流出'},{v:-65,label:'-65 强流出'}
+];
+
+var grid=document.getElementById('grid');
+PALETTES.forEach(function(p){
+  var card=document.createElement('div');card.className='card';
+  var chips='';
+  [[100,'极强流入'],[30,'强流入'],[-100,'强流出'],[-40,'中流出']].forEach(function(k){
+    var c=p.stops;var col;
+    for(var i=0;i<c.length;i++){if(k[0]<=c[i][0]){col=hex(c[i][1]);break;}}
+    if(k[0]>0&&k[0]<c[c.length-1][0]){col=colorFor(c,k[0]);col=col.replace(/rgb\((\d+),(\d+),(\d+)\)/,function(m,r,g,b){return hex([+r,+g,+b]);});}
+    chips+='<span class="chip"><i style="background:'+col+'"></i>'+k[1]+' '+col+'</span>';
+  });
+  card.innerHTML='<div class="top"><span class="name">'+p.name+'</span>'+(p.tag?'<span class="tag">'+p.tag+'</span>':'')+'</div>'
+    +'<div class="desc">'+p.desc+'</div>'
+    +'<div class="grad" style="background:'+gradCSS(p.stops)+'"></div>'
+    +'<div class="chips">'+chips+'</div>'
+    +'<canvas width="880" height="190"></canvas>';
+  grid.appendChild(card);
+
+  var cv=card.querySelector('canvas'),ctx=cv.getContext('2d');
+  var W=cv.width,H=cv.height,pad=46,mid=H/2;
+  ctx.strokeStyle='rgba(255,255,255,.10)';ctx.lineWidth=1;
+  ctx.beginPath();ctx.moveTo(pad,mid);ctx.lineTo(W-10,mid);ctx.stroke();
+  ctx.font='12px sans-serif';ctx.fillStyle='#8b95a7';
+  ctx.fillText('-100亿',4,mid+4);ctx.fillText('+100亿',W-42,mid+4);
+  SAMPLES.forEach(function(s,si){
+    var col=colorFor(p.stops,s.v);
+    var base=mid-(si-(SAMPLES.length-1)/2)*24;
+    ctx.strokeStyle=col;ctx.lineWidth=2.4;ctx.beginPath();
+    for(var x=pad;x<=W-10;x++){
+      var t=(x-pad)/(W-14-pad);
+      var amp=Math.min(20,6+Math.abs(s.v)*0.28);
+      var y=base-Math.sin(t*Math.PI*2+si*1.3)*amp-(s.v>=0?6:-6)*Math.min(1.4,Math.abs(s.v)/18);
+      if(x===pad)ctx.moveTo(x,y);else ctx.lineTo(x,y);
+    }
+    ctx.stroke();
+    ctx.fillStyle=col;ctx.font='11px sans-serif';
+    ctx.fillText(s.label,pad+6,base-(s.v>=0?16:-10));
+  });
+});
+</script>
+</body>
+</html>
